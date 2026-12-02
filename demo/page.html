@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>playwright-touch demo list</title>
+    <style>
+      body { margin: 0; font: 16px/1.4 system-ui, sans-serif; }
+      li { list-style: none; height: 72px; padding: 0 16px; display: flex; align-items: center; border-bottom: 1px solid #ddd; }
+      ul { margin: 0; padding: 0; }
+    </style>
+  </head>
+  <body>
+    <ul id="list"></ul>
+    <script>
+      // In a block, so the page can be set again in the same window without redeclaring anything.
+      {
+      const list = document.getElementById('list');
+      for (let i = 1; i <= 400; i++) list.insertAdjacentHTML('beforeend', `<li>Offer ${i}</li>`);
+      window.__log = { touch: { start: 0, move: 0, end: 0, trusted: 0 }, pointer: 0, samples: [] };
+      for (const type of ['start', 'move', 'end']) addEventListener('touch' + type, (e) => { __log.touch[type]++; if (e.isTrusted) __log.touch.trusted++; }, { passive: true });
+      addEventListener('pointerdown', () => __log.pointer++);
+      const t0 = performance.now();
+      (function sample() { __log.samples.push([Math.round(performance.now() - t0), Math.round(scrollY)]); requestAnimationFrame(sample); })();
+      }
+    </script>
+  </body>
+</html>

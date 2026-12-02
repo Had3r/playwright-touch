@@ -1,0 +1,70 @@
+{
+  "name": "playwright-touch",
+  "version": "0.1.0",
+  "description": "Real touch for browser tests: tap, swipe, fling with momentum, drag, long press and pinch in Chrome and Safari, on an emulated phone, a real Android phone or an iPhone simulator, with measurements taken on the device.",
+  "keywords": [
+    "android",
+    "drag",
+    "e2e",
+    "fling",
+    "gestures",
+    "ios",
+    "long-press",
+    "mobile",
+    "momentum",
+    "performance",
+    "pinch",
+    "playwright",
+    "safari",
+    "swipe",
+    "testing",
+    "touch",
+    "touchscreen",
+    "web-vitals"
+  ],
+  "license": "MIT",
+  "author": "Adrian Zawadzki",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/fix-types.js",
+    "typecheck": "tsc",
+    "test": "node --test --test-concurrency=1 test/*.test.ts",
+    "prepack": "npm run build",
+    "format": "prettier --write .",
+    "lint": "prettier --check ."
+  },
+  "peerDependencies": {
+    "playwright-core": ">=1.40.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "playwright-core": "^1.65.1",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Had3r/playwright-touch.git"
+  },
+  "homepage": "https://github.com/Had3r/playwright-touch#readme",
+  "bugs": {
+    "url": "https://github.com/Had3r/playwright-touch/issues"
+  },
+  "bin": {
+    "playwright-touch": "./dist/cli.js"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules
+dist
+.DS_Store
+test-results
+demo/*.png
+demo/out
+.readme-check
+examples/*/package-lock.json
+examples/*/test-results

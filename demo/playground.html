@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>playwright-touch playground</title>
+    <style>
+      /* A long press selects text on a phone; on a page of things to press and drag that only gets in the way. */
+      body { margin: 0; font: 16px/1.4 system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      #carousel { display: flex; overflow-x: auto; gap: 8px; padding: 8px; }
+      #carousel > div { flex: 0 0 240px; height: 140px; background: #dde; display: grid; place-items: center; }
+      #board { position: relative; height: 320px; margin: 8px; background: #f4f4f4; touch-action: none; }
+      #card { position: absolute; left: 20px; top: 20px; width: 80px; height: 80px; background: #7a4; touch-action: none; }
+      #slot { position: absolute; right: 20px; bottom: 20px; width: 80px; height: 80px; border: 2px dashed #888; }
+      #press { margin: 8px; height: 80px; background: #eed; display: grid; place-items: center; user-select: none; }
+      #map { margin: 8px; height: 260px; background: #cde; touch-action: none; }
+      #filler { height: 1200px; }
+    </style>
+  </head>
+  <body>
+    <div id="carousel"></div>
+    <div id="board"><div id="card"></div><div id="slot"></div></div>
+    <div id="press">press and hold</div>
+    <div id="map"></div>
+    <div id="filler"></div>
+    <script>
+      for (let i = 1; i <= 12; i++) document.getElementById('carousel').insertAdjacentHTML('beforeend', `<div>Slide ${i}</div>`);
+      window.__state = { held: 0, contextmenu: 0, pickedUp: false, maxFingers: 0, gapStart: 0, gapEnd: 0 };
+
+      // A list that picks a card up after the finger has rested for 300 ms.
+      const card = document.getElementById('card');
+      let timer, grab = null;
+      card.addEventListener('touchstart', (e) => {
+        const t = e.touches[0], r = card.getBoundingClientRect();
+        timer = setTimeout(() => { grab = { dx: t.clientX - r.left, dy: t.clientY - r.top }; __state.pickedUp = true; }, 300);
+      });
+      card.addEventListener('touchmove', (e) => {
+        if (!grab) { clearTimeout(timer); return; }
+        const t = e.touches[0], b = document.getElementById('board').getBoundingClientRect();
+        card.style.left = t.clientX - b.left - grab.dx + 'px';
+        card.style.top = t.clientY - b.top - grab.dy + 'px';
+      });
+      card.addEventListener('touchend', () => { clearTimeout(timer); grab = null; });
+
+      const press = document.getElementById('press');
+      let down = 0;
+      press.addEventListener('touchstart', () => (down = performance.now()));
+      press.addEventListener('touchend', () => (__state.held = Math.round(performance.now() - down)));
+      press.addEventListener('contextmenu', (e) => { e.preventDefault(); __state.contextmenu++; });
+
+      const map = document.getElementById('map');
+      const gap = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      map.addEventListener('touchstart', (e) => { __state.maxFingers = Math.max(__state.maxFingers, e.touches.length); if (e.touches.length === 2) __state.gapStart = gap(e); });
+      map.addEventListener('touchmove', (e) => { if (e.touches.length === 2) __state.gapEnd = gap(e); });
+    </script>
+  </body>
+</html>
