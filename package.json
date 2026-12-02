@@ -65,6 +65,6 @@
     "url": "https://github.com/Had3r/playwright-touch/issues"
   },
   "bin": {
-    "playwright-touch": "./dist/cli.js"
+    "playwright-touch": "dist/cli.js"
   }
 }
