@@ -1,7 +1,7 @@
 {
   "name": "playwright-touch",
-  "version": "0.1.0",
-  "description": "Real touch for browser tests: tap, swipe, fling with momentum, drag, long press and pinch in Chrome and Safari, on an emulated phone, a real Android phone or an iPhone simulator, with measurements taken on the device.",
+  "version": "0.2.0",
+  "description": "Real touch for browser tests: tap, swipe, fling with momentum, drag, long press, pinch and rotate in Chrome and Safari, on an emulated phone, a real Android phone or an iPhone, as functions or as a Playwright Test fixture, with measurements taken on the device.",
   "keywords": [
     "android",
     "drag",
@@ -29,6 +29,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./test": {
+      "types": "./dist/playwright-test.d.ts",
+      "default": "./dist/playwright-test.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -48,12 +52,23 @@
     "lint": "prettier --check ."
   },
   "peerDependencies": {
+    "@playwright/test": ">=1.40.0",
     "playwright-core": ">=1.40.0"
   },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.6",
+    "embla-carousel": "^8.6.0",
+    "hammerjs": "^2.0.10",
+    "leaflet": "^1.9.4",
     "playwright-core": "^1.65.1",
     "prettier": "^3.10.1",
+    "swiper": "^14.5.0",
     "typescript": "^7.0.2"
   },
   "repository": {

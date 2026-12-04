@@ -1,4 +1,5 @@
 // The gestures in Chromium, through the browser's own touch input.
+import { isSynthetic, performSynthetic, type Frame } from '../synthetic.ts';
 import { sessionOf, type Locator, type Page } from '../session.ts';
 import { along, arc } from '../polyline.ts';
 import type {
@@ -254,6 +255,12 @@ interface Motion {
   holdBefore?: number;
   /** Rest with the fingers down after moving, so they lift at a standstill. */
   holdAfter?: number;
+  /**
+   * What the browser adds once the fingers lift: a click after a tap, a click and a `dblclick`
+   * after the second tap of two. Real touch input brings these by itself; events made by script
+   * (WebKit, Firefox) do not, so they are sent.
+   */
+  then?: 'click' | 'dblclick';
 }
 
 /**
@@ -261,13 +268,26 @@ interface Motion {
  * touch input. Every event carries its own timestamp on an even 60 Hz clock: the browser works out
  * the speed of the finger from those, so the momentum does not depend on how busy this process is.
  */
-async function perform(page: Page, { fingers, duration, ease, holdBefore = 0, holdAfter = 0 }: Motion): Promise<void> {
+async function perform(
+  page: Page,
+  { fingers, duration, ease, holdBefore = 0, holdAfter = 0, then }: Motion,
+): Promise<void> {
   // A page that is not on screen (a locked phone, a tab behind another) draws no frames, and the
   // browser never answers the first touch: say so instead of waiting for ever.
   if ((await page.evaluate(() => document.visibilityState)) !== 'visible') {
     throw new Error(
       'playwright-touch: the page is not on screen, so it cannot be touched. Unlock the phone, or bring the tab to the front.',
     );
+  }
+  if (isSynthetic(page)) {
+    // The same path on the same 60 Hz grid, as a list the page plays on its own clock.
+    const steps = duration > 0 ? Math.max(2, Math.round(duration / FRAME_MS)) : 0;
+    const at = (k: number) => fingers.map((path) => round(path(k)));
+    const frames: Frame[] = [{ at: 0, points: at(0) }];
+    for (let i = 1; i <= steps; i++) frames.push({ at: holdBefore + i * FRAME_MS, points: at(ease(i / steps)) });
+    // The last frame only marks when the fingers lift.
+    frames.push({ at: holdBefore + steps * FRAME_MS + holdAfter, points: at(steps ? 1 : 0) });
+    return performSynthetic(page, frames, then);
   }
   const cdp = await sessionOf(page);
   const points = (k: number) =>
@@ -370,7 +390,7 @@ export async function tap(target: Target, options: { page?: Page } = {}): Promis
   aimed('tap', target, options);
   const page = pageOf(target, options.page);
   const at = await landingOn(page, target);
-  await perform(page, { fingers: [() => at], duration: 0, ease: linear, holdBefore: 60 });
+  await perform(page, { fingers: [() => at], duration: 0, ease: linear, holdBefore: 60, then: 'click' });
 }
 
 /** The browsers of real phones, which `connectAndroid` adds its own to. */
@@ -385,9 +405,9 @@ export async function doubleTap(target: Target, options: { page?: Page } = {}): 
   const page = pageOf(target, options.page);
   const at = await landingOn(page, target);
   const twice = async () => {
-    await perform(page, { fingers: [() => at], duration: 0, ease: linear, holdBefore: 50 });
+    await perform(page, { fingers: [() => at], duration: 0, ease: linear, holdBefore: 50, then: 'click' });
     await sleep(90);
-    await perform(page, { fingers: [() => at], duration: 0, ease: linear, holdBefore: 50 });
+    await perform(page, { fingers: [() => at], duration: 0, ease: linear, holdBefore: 50, then: 'dblclick' });
   };
   if (!realPhones.has(page.context())) return twice();
 
@@ -470,6 +490,11 @@ export async function pinch(target: Page | Locator, options: PinchOptions): Prom
       x: (window.visualViewport?.width ?? innerWidth) / 2,
       y: (window.visualViewport?.height ?? innerHeight) / 2,
     }));
+    if (isSynthetic(page)) {
+      throw new Error(
+        "playwright-touch: zooming the page with a pinch needs the browser's own touch input, which only Chromium offers. Pinch an element instead, or run this test in Chromium.",
+      );
+    }
     const cdp = await sessionOf(page);
     const duration = options.duration ?? 400;
     const travel = Math.abs(Math.log2(options.scale)) * 400;

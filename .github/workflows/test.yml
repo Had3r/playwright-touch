@@ -22,7 +22,8 @@ jobs:
       # The runner's own Chrome; the phone and simulator tests skip themselves here.
       - run: npm test
       # And the browser Playwright downloads, which is what most projects run their tests in.
-      - run: npx playwright-core install --with-deps chromium
+      # WebKit and Firefox too, for the tests of gestures as events made by script.
+      - run: npx playwright-core install --with-deps chromium webkit firefox
       - run: npm test
         env:
           PLAYWRIGHT_TOUCH_BUNDLED: 1

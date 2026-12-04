@@ -29,6 +29,9 @@ export type {
 } from './types.ts';
 export type { Target } from './chromium/gestures.ts';
 export { steadyScrollArgs } from './chromium/steady.ts';
+export { isSynthetic } from './synthetic.ts';
+export { edgeSwipe, pullToRefresh, swipeUntilVisible, twoFingerSwipe } from './recipes.ts';
+export type { SwipeUntilOptions } from './recipes.ts';
 
 // Safari on iOS has no Playwright page. Its page and locators are told apart here, so the same
 // calls work on both.

@@ -19,6 +19,7 @@ const GIVEN: Record<string, string> = {
   simulator: "declare const simulator: import('playwright-touch').IosSimulator;",
   url: 'declare const url: string;',
   defineConfig: 'declare function defineConfig<T>(config: T): T;',
+  expect: "declare const expect: typeof import('@playwright/test').expect;",
 };
 const EVERYTHING = [
   'tap',
@@ -41,6 +42,11 @@ const EVERYTHING = [
   'connectAndroid',
   'connectSimulator',
   'steadyScrollArgs',
+  'swipeUntilVisible',
+  'pullToRefresh',
+  'edgeSwipe',
+  'twoFingerSwipe',
+  'isSynthetic',
 ];
 
 test('every TypeScript example in the README compiles', () => {
@@ -79,7 +85,10 @@ test('every TypeScript example in the README compiles', () => {
       JSON.stringify({
         extends: '../tsconfig.json',
         compilerOptions: {
-          paths: { 'playwright-touch': ['../src/index.ts'] },
+          paths: {
+            'playwright-touch': ['../src/index.ts'],
+            'playwright-touch/test': ['../src/playwright-test.ts'],
+          },
           noUnusedLocals: false,
           noUnusedParameters: false,
         },

@@ -110,6 +110,39 @@ Content follows the finger, so a swipe up scrolls the page down.
 A complete small project with Playwright Test is in [`examples/playwright-test`](examples/playwright-test):
 the config with the switch for exact scroll distances, and four tests.
 
+### As a Playwright Test fixture
+
+With Playwright Test the gestures also come as a fixture. Import `test` from `playwright-touch/test`
+and ask for `touch` next to `page`:
+
+```ts
+import { test, expect } from 'playwright-touch/test';
+
+test('the carousel moves under a finger', async ({ page, touch }) => {
+  await page.goto('https://example.com');
+
+  await touch.tap(page.locator('#menu'));
+  await touch.swipe(page.locator('#carousel'), { direction: 'left' });
+  await touch.fling({ direction: 'up' }); // no target: the whole page
+  await expect(page.locator('#footer')).toBeInViewport();
+});
+```
+
+Each gesture is a step of its own, so the report and the trace say `touch.swipe left on
+locator('#carousel')` where the test touched the page. A bare point needs no `{ page }` here, the
+fixture knows its page. To see the fingers in a video or a trace, switch the dots on for a file or
+for the whole project:
+
+```ts
+import { test } from 'playwright-touch/test';
+
+test.use({ touchOptions: { showFingers: true } });
+```
+
+`test` is Playwright's own, extended. If you have fixtures of your own, join the two with
+`mergeTests` from `@playwright/test`. The functions from `playwright-touch` keep working next to
+the fixture, and they are still the way to use the package without Playwright Test.
+
 ## Gestures
 
 | Call | What the finger does |
@@ -144,6 +177,44 @@ await gesture(page, {
   duration: 600,
 });
 ```
+
+### What a person is doing
+
+Four more gestures are named after the task and built from the ones above.
+
+| Call | What it does |
+| --- | --- |
+| `swipeUntilVisible(locator, { direction, within, distance, max })` | Swipes until the middle of the element is in the viewport, the way a person scrolls a list to find a row. Resolves to the number of swipes. Fails when the content stops moving or after `max` swipes (10 by default), and says which. |
+| `pullToRefresh(page, { distance, duration })` | Pulls the page down from near its top by half the screen and comes to rest before lifting. |
+| `edgeSwipe(page, { edge, distance, duration, inset })` | Starts `inset` pixels (2 by default) from the `left`, `right`, `top` or `bottom` edge and comes inward, for a side drawer or a sheet. |
+| `twoFingerSwipe(target, { direction, distance, gap, duration })` | Moves two fingers side by side, for maps and embeds that leave one finger to the page. |
+
+```ts
+const swipes = await swipeUntilVisible(page.locator('#order-42'));          // down the page
+await swipeUntilVisible(page.locator('#slide-6'), {                          // inside a carousel
+  direction: 'left',
+  within: page.locator('#carousel'),
+});
+await pullToRefresh(page);
+await edgeSwipe(page, { edge: 'left' });
+await twoFingerSwipe(page.locator('#map'), { direction: 'down' });
+```
+
+`pullToRefresh` reaches the handlers of the page, which is what a pull-to-refresh written in
+JavaScript listens to. Chrome's own reload on a pull at the top did not fire in Chrome on an Android
+phone: the page saw a pull of 405 px, and of 700 px, and was not reloaded. To test a reload, call
+`page.reload()`.
+
+On a real phone the outermost strip of the screen belongs to the system. In Safari on an iPhone a
+stroke that starts 2 px from the left edge goes back in history and the page never sees it, as
+under a real finger; one that starts 6 px in reached the page (iPhone 12 Pro, iOS 17.5). For a
+drawer of your own page pass `inset: 20`. In Chrome on an Android phone the same stroke from 2 px reached the
+page and did not trigger the system's back gesture.
+
+`swipeUntilVisible` does not wait for an element that is not on the page yet, so it works with lists
+that add rows while they scroll. All four are on the Playwright Test fixture as well, as
+`touch.swipeUntilVisible(locator)`, `touch.pullToRefresh()`, `touch.edgeSwipe({ edge })` and
+`touch.twoFingerSwipe(locator, { direction })`.
 
 ### Seeing the fingers
 
@@ -431,6 +502,51 @@ swipe moved the page 275 or 281 px in twelve runs out of twelve, a 300 px fling 
 1753 and 1872 px in twenty-eight runs, a pinch asked for 1.8 was read by the page as 1.80 and a
 rotate by 90 degrees as 90.0.
 
+## WebKit and Firefox
+
+Playwright can send touch input only to Chromium. A project that also runs its tests in WebKit and
+Firefox can keep the same test: there the package sends each gesture to the page as pointer events,
+touch events and, after a tap, a click, all made by script.
+
+| | Chromium | WebKit, Firefox |
+| --- | --- | --- |
+| Handlers on the page (carousels, maps, drag and drop, gesture recognisers) | run | run |
+| A tap clicks, a double tap gives `dblclick` | yes | yes |
+| The page scrolls under the finger | yes | no |
+| A fling coasts on | yes | no |
+| A pinch zooms the page | yes | no, and `pinch(page, …)` says so |
+| Events are trusted (`isTrusted`) | yes | no |
+
+So in WebKit and Firefox a test can check what your own code does with a gesture, and cannot check
+what the browser does. The first gesture in each of them prints a line saying this;
+`PLAYWRIGHT_TOUCH_QUIET=1` hides it. `isSynthetic(page)` tells a test which kind of page it has, for
+an assertion that only holds with real input:
+
+```ts
+await swipe(page, { direction: 'up', distance: 300 });
+if (!isSynthetic(page)) expect(await page.evaluate(() => scrollY)).toBe(285);
+```
+
+This is WebKit as Playwright runs it on a desktop. Safari on an iPhone or in the simulator gets real
+fingers, as described above.
+
+## Works with
+
+The gestures are tested against the libraries people ask about first. Each test loads the library's
+own build into an emulated phone and checks what the library made of the touch.
+
+| Library | Version | What is checked |
+| --- | --- | --- |
+| [Swiper](https://swiperjs.com) | 14.5 | `swipe` and `fling` move one slide, a swipe back returns |
+| [Embla Carousel](https://www.embla-carousel.com) | 8.6 | `swipe` selects the next slide, `fling` the previous |
+| [Leaflet](https://leafletjs.com) | 1.9 | `swipe` pans the map, `pinch` to twice the distance zooms one level |
+| [Hammer.js](https://hammerjs.github.io) | 2.0 | `swipeleft`, `pinch` with its scale, `rotate` with its angle, `press` and `doubletap` are recognised |
+
+These run in emulated Chrome with every `npm test`. Swiper, Embla and Hammer.js are also run in
+WebKit and Firefox, with events made by script. A carousel reacts only when the finger lands on
+it: a stroke across a container that is taller than its slides can start on empty space, and Swiper
+ignores that, under a real finger too. Aim at the slides.
+
 ## Checked on
 
 - An emulated phone in desktop Chrome and in the Chromium that Playwright downloads (`npm test`).
@@ -450,8 +566,9 @@ rotate by 90 degrees as 90.0.
 - A tab in the background of Safari on a phone does not answer; the tab has to stay in front.
 - On a phone whose default browser is not Safari the tab is still opened in Safari. A phone with
   iOS before 16 was not tried.
-- Through Playwright only Chromium works. WebKit and Firefox have no DevTools touch input, so
-  gestures throw there.
+- Through Playwright, real touch input exists only in Chromium. In WebKit and Firefox the gestures
+  are events made by script, which reach the page's handlers and nothing else. See
+  [WebKit and Firefox](#webkit-and-firefox).
 - Chrome on a phone zooms on a double tap unless the page is laid out for phones, and in a tab no
   finger has scrolled yet it does not know that the page is. The first `doubleTap` there is taken
   for a zoom. `doubleTap` notices, undoes the zoom and taps twice again, so the page gets its two
